@@ -50,3 +50,7 @@ When idle with the chat closed it does a trick or takes a short walk every 18 to
     build/Zaki.app/Contents/MacOS/Zaki --render out.png  # every mood in one picture
 
 macOS ties microphone and other permissions to the exact build, so it may ask again after a rebuild.
+
+## License
+
+[MIT](LICENSE)
