@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Zaki</string>
+<key>CFBundleDisplayName</key><string>Zaki</string>
+<key>CFBundleIdentifier</key><string>local.zaki.companion</string>
+<key>CFBundleExecutable</key><string>Zaki</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Zaki listens only while you hold the shortcut or press the mic button.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Zaki turns what you say into text, on this Mac.</string>
+<key>NSAppleEventsUsageDescription</key><string>Zaki controls other apps when you ask it to.</string>
+</dict></plist>
