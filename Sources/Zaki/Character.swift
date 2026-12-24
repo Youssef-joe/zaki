@@ -81,7 +81,8 @@ final class CharacterEngine {
             actTime += dt
             if actTime < act.length { perform(act, actTime, dt, &goal) } else { play(nil) }
         }
-        if act == nil { stage.settle(dt, turnGoal: walking * 0.42) }
+        // Dizzy starts where a throw ended, so he has to sit back up during it.
+        if act == nil || act == .dizzy { stage.settle(dt, turnGoal: walking * 0.42) }
         if let tumble { stage.flip = tumble }
         for i in particles.indices { particles[i].step(dt) }
         particles.removeAll { $0.age >= $0.life }
@@ -250,7 +251,9 @@ final class CharacterEngine {
         }
         func lerp(_ a: Double, _ b: Double, _ f: Double) -> Double { a + (b - a) * f }
 
-        let lift = max(0, p[.lift]) + stage.lift, shade = max(0.3, 1 - lift / 75) * min(1, stage.size)
+        let lift = max(0, p[.lift]) + stage.lift
+        let held = mood == .dragged || tumble != nil
+        let shade = held ? 0 : max(0.3, 1 - lift / 75) * min(1, stage.size)
         var shadow = root
         shadow.addFilter(.blur(radius: 4))
         shadow.fill(oval(100 + stage.x, 181, 84 * shade / max(0.6, stage.tall), 11 * shade), with: .color(.black.opacity(0.32 * shade)))

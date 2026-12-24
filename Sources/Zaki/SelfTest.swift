@@ -42,6 +42,14 @@ enum SelfTest {
             check("\(a.rawValue) ends back at rest", e.act == nil && rest < 0.05 && e.pose.v.allSatisfy { $0.isFinite && abs($0) < 40 })
         }
 
+        let thrown = CharacterEngine()
+        thrown.tumble = 530
+        thrown.step(1 / 60)
+        thrown.tumble = nil
+        thrown.play(.dizzy)
+        for _ in 0..<60 { thrown.step(1 / 60) }
+        check("sits up while dizzy after a throw", thrown.act == .dizzy && abs(thrown.stage.flip) < 1)
+
         if CommandLine.arguments.contains("--offline") { exit(failures == 0 ? 0 : 1) }
         // Real conversation: a denied write must not happen, an allowed one must, and Stop must stop.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("zaki-test-\(UUID().uuidString)")

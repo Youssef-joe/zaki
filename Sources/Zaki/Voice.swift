@@ -2,14 +2,19 @@ import AVFoundation
 import Speech
 
 /// Microphone to text, using Apple's on-device recognizer when the language has one.
-final class Listener {
+final class Listener: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     var onPartial: (String) -> Void = { _ in }
     var onLevel: (Double) -> Void = { _ in }
     /// Called once per session on the main thread; an empty string means nothing was heard.
     var onDone: (String) -> Void = { _ in }
     var onProblem: (String) -> Void = { _ in }
 
-    private let engine = AVAudioEngine()
+    // AVCaptureSession rather than AVAudioEngine: the engine raises an uncatchable exception, killing the
+    // app, when the microphone's format differs from what it cached (after a grant or a headset change).
+    private var capture: AVCaptureSession?
+    private let audioQueue = DispatchQueue(label: "zaki.microphone")
+    /// The request being fed. Only touched on `audioQueue`.
+    private var sink: SFSpeechAudioBufferRecognitionRequest?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var heard = ""
@@ -51,27 +56,27 @@ final class Listener {
         req.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
         request = req
 
-        let node = engine.inputNode
-        let format = node.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else {
+        guard let mic = AVCaptureDevice.default(for: .audio) else {
             active = false
             onProblem("I can't find a microphone.")
             return
         }
-        node.removeTap(onBus: 0)
-        node.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-            req.append(buffer)
-            guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
-            var sum: Float = 0
-            for i in 0..<Int(buffer.frameLength) { sum += samples[i] * samples[i] }
-            let level = min(1, Double((sum / Float(buffer.frameLength)).squareRoot()) * 9)
-            DispatchQueue.main.async { self?.onLevel(level) }
-        }
-        do { engine.prepare(); try engine.start() } catch {
-            node.removeTap(onBus: 0)
+        let session = AVCaptureSession(), output = AVCaptureAudioDataOutput()
+        do {
+            let input = try AVCaptureDeviceInput(device: mic)
+            guard session.canAddInput(input), session.canAddOutput(output) else { throw CocoaError(.featureUnsupported) }
+            session.addInput(input)
+            session.addOutput(output)
+        } catch {
             active = false
             onProblem("The microphone wouldn't start: \(error.localizedDescription)")
             return
+        }
+        output.setSampleBufferDelegate(self, queue: audioQueue)
+        capture = session
+        audioQueue.async {
+            self.sink = req
+            session.startRunning()
         }
         task = recognizer.recognitionTask(with: req) { [weak self] result, error in
             let text = result?.bestTranscription.formattedString
@@ -97,8 +102,10 @@ final class Listener {
     /// Stop recording and deliver the text once the recognizer has caught up.
     func finish() {
         guard active else { return }
+        let ending = request
         stopAudio()
-        request?.endAudio()
+        // After the last buffer has been handed over.
+        audioQueue.async { ending?.endAudio() }
         let mine = generation
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             if self.active, self.generation == mine { self.complete() }
@@ -126,8 +133,20 @@ final class Listener {
     private func stopAudio() {
         silence?.invalidate()
         silence = nil
-        if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
+        guard let session = capture else { return }
+        capture = nil
+        audioQueue.async {
+            session.stopRunning()
+            self.sink = nil
+        }
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput buffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        sink?.appendAudioSampleBuffer(buffer)
+        // Decibels to 0...1; ordinary speech sits around -40 to -15.
+        let power = Double(connection.audioChannels.first?.averagePowerLevel ?? -60)
+        let level = min(1, max(0, (power + 50) / 38))
+        DispatchQueue.main.async { if self.active { self.onLevel(level) } }
     }
 }
 

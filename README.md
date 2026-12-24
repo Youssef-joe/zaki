@@ -51,6 +51,11 @@ When idle with the chat closed it does a trick or takes a short walk every 18 to
 
 macOS ties microphone and other permissions to the exact build, so it may ask again after a rebuild.
 
+## Video
+
+`video/make.sh` renders the promo film from the same character code, with a synthesised soundtrack. It needs ffmpeg
+and python3 with numpy.
+
 ## License
 
 [MIT](LICENSE)
